@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>استوديو الفحص الحراري للمسيّرات | Drone Thermal Inspection Studio — المبرمج مرتضى</title>
+<meta name="description" content="حلّل مصفوفات حرارة راديومترية حقيقية من كاميرات FLIR على المسيّرات: خريطة حرارية، بقع ساخنة وتجميعات، تصحيح انبعاثية، لوحة تحكم حية. Analyze real radiometric thermal matrices from drone FLIR cameras. Programmer Mortada.">
+<style>
+:root{--bg:#0a0605;--bg2:#160b08;--glass:rgba(255,255,255,.055);--glass2:rgba(255,255,255,.09);--line:rgba(255,255,255,.13);--txt:#fff4ec;--mut:#d8b8a6;--acc:#fb923c;--acc2:#f43f5e;--yel:#facc15;--red:#fb3b57;--amber:#fbbf24;--green:#34d399;--cyan:#38bdf8;--r:20px;--sh:0 18px 50px rgba(0,0,0,.5)}
+*{box-sizing:border-box;margin:0;padding:0}[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-radius:8px}
+body{font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:radial-gradient(1100px 600px at 85% -10%,rgba(251,146,60,.22),transparent 60%),radial-gradient(900px 550px at 5% 0%,rgba(244,63,94,.14),transparent 55%),radial-gradient(800px 500px at 50% 110%,rgba(250,204,21,.12),transparent 60%),linear-gradient(180deg,var(--bg),var(--bg2) 60%,#070403);color:var(--txt);min-height:100vh;overflow-x:hidden}
+.wrap{max-width:1180px;margin:0 auto;padding:18px calc(16px + env(safe-area-inset-right)) calc(120px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
+a{color:var(--acc)}
+header.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 2px 18px}
+.logo{width:66px;height:66px;flex:0 0 auto;filter:drop-shadow(0 8px 22px rgba(251,146,60,.5))}
+.logo .rotor{transform-origin:center;transform-box:fill-box;animation:spin .9s linear infinite}
+.logo .rotor.rev{animation-direction:reverse}
+.logo .bob{animation:bob 3s ease-in-out infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes bob{50%{transform:translateY(-4px) rotate(-3deg)}}
+h1{font-size:clamp(23px,4.4vw,39px);line-height:1.2;background:linear-gradient(90deg,#fff,var(--yel),var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--mut);font-size:15px;margin-top:4px;max-width:800px;line-height:1.75}
+.spacer{flex:1}
+.btn{min-height:46px;appearance:none;border:1px solid var(--line);background:var(--glass2);color:var(--txt);padding:11px 18px;border-radius:14px;font-size:15px;font-weight:700;cursor:pointer;transition:transform .18s,background .18s,box-shadow .18s;display:inline-flex;align-items:center;gap:8px;font-family:inherit}
+.btn:hover{transform:translateY(-2px);background:rgba(255,255,255,.14)}.btn:active{transform:scale(.97)}
+.btn.primary{background:linear-gradient(135deg,#c2410c,#be123c);border-color:transparent;box-shadow:0 10px 30px rgba(251,146,60,.35)}
+.btn.small{padding:11px 15px;font-size:13.5px;min-height:44px;border-radius:11px}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.card{background:var(--glass);border:1px solid var(--line);border-radius:var(--r);padding:20px;box-shadow:var(--sh);backdrop-filter:blur(14px);animation:rise .55s ease both;margin-bottom:18px}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.dashHead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}.dashHead h2{font-size:21px}
+.liveDot{width:11px;height:11px;border-radius:50%;background:var(--green);box-shadow:0 0 0 0 rgba(52,211,153,.6);animation:pulse 1.8s infinite}
+@keyframes pulse{50%{transform:scale(1.35);opacity:.55}}
+.srcBadge{border:1px solid var(--amber);color:var(--amber);border-radius:99px;padding:6px 13px;font-size:12.5px;font-weight:700}
+.srcBadge.real{border-color:var(--green);color:var(--green)}
+.gaugeBox{display:flex;align-items:center;gap:18px;flex-wrap:wrap;justify-content:center}
+.gauge{position:relative;width:168px;height:168px;flex:0 0 auto}.gauge svg{transform:rotate(-90deg)}
+.gauge .track{fill:none;stroke:rgba(255,255,255,.10);stroke-width:13}
+.gauge .val{fill:none;stroke:var(--acc);stroke-width:13;stroke-linecap:round;transition:stroke-dashoffset .5s cubic-bezier(.22,1,.36,1)}
+.gaugeNum{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.gaugeNum b{font-size:40px;line-height:1}.gaugeNum span{color:var(--mut);font-size:12px;margin-top:4px;text-align:center;padding:0 16px;line-height:1.5}
+.kpis{flex:1 1 320px;min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:12px}
+.kpi{background:rgba(255,255,255,.045);border:1px solid var(--line);border-radius:16px;padding:14px;transition:transform .2s,border-color .2s}
+.kpi:hover{transform:translateY(-3px);border-color:rgba(251,146,60,.6)}
+.kpi .ic{font-size:21px;display:inline-block;animation:bob 3.2s ease-in-out infinite}
+.kpi b{display:block;font-size:24px;margin:5px 0 2px;direction:ltr;unicode-bidi:isolate}.kpi span{color:var(--mut);font-size:12.5px;line-height:1.5;display:block}
+.verdict{margin-top:16px;border:1px solid var(--line);border-radius:16px;padding:15px 17px;line-height:1.8;font-size:14.5px;background:rgba(0,0,0,.22)}
+.verdict b{font-size:17px}
+.statGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}
+.statGrid div{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:13px;padding:11px 13px;font-size:13px;color:var(--mut);line-height:1.6}
+.statGrid b{display:block;color:var(--txt);font-size:17px;direction:ltr;unicode-bidi:isolate}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:820px){.charts{grid-template-columns:1fr}}
+.chartBox{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:16px;padding:16px;min-width:0}
+.chartBox h3{font-size:15px;margin-bottom:12px;color:#ffe2cc}
+canvas.chart{width:100%;aspect-ratio:640/280;height:auto;display:block}
+.grid{display:grid;grid-template-columns:1.05fr .95fr;gap:18px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+label.f{display:block;font-weight:700;margin:0 0 8px;font-size:15px}
+input[type=text],input[type=number],select,textarea{width:100%;background:rgba(10,5,3,.65);border:1px solid var(--line);border-radius:12px;color:var(--txt);padding:11px 12px;font-size:16px;font-family:inherit;min-height:44px}
+textarea{direction:ltr;text-align:left;font-family:Consolas,monospace;font-size:13px;line-height:1.6;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 4px rgba(251,146,60,.2)}
+input[type=range]{width:100%;accent-color:var(--acc);min-height:44px}
+input[type=checkbox]{width:24px;height:24px;accent-color:var(--acc);vertical-align:middle}
+.hint{color:var(--mut);font-size:13px;line-height:1.75;margin-top:8px}
+.err{color:#fda4af;font-weight:700}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.chip{border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--txt);border-radius:99px;padding:11px 15px;min-height:44px;font-size:13px;cursor:pointer;transition:all .18s;font-family:inherit}
+.chip:hover{border-color:var(--acc);transform:translateY(-2px)}
+.chip.on{background:rgba(251,146,60,.25);border-color:var(--acc)}
+.setGrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:560px){.setGrid{grid-template-columns:1fr}}
+.setVal{font-weight:800;color:var(--acc);font-size:17px;direction:ltr;unicode-bidi:isolate}
+.checkRow{display:flex;align-items:center;gap:10px;font-weight:700;font-size:14.5px;min-height:44px;cursor:pointer}
+#heatWrap{position:relative;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#000}
+#heatCanvas{width:100%;height:auto;display:block;image-rendering:pixelated;touch-action:none;cursor:crosshair}
+#probe{position:absolute;pointer-events:none;max-width:calc(100vw - 32px);text-align:center;background:rgba(8,4,2,.92);border:1px solid var(--acc);border-radius:11px;padding:7px 11px;font-size:13px;font-weight:700;direction:ltr;unicode-bidi:isolate;white-space:normal;transform:translate(-50%,-130%);z-index:3}
+.legend{direction:ltr;display:flex;align-items:center;gap:10px;margin-top:12px;font-size:13px;font-weight:700}
+.legend .bar{flex:1;height:16px;border-radius:99px;border:1px solid var(--line)}
+.legend span{direction:ltr;unicode-bidi:isolate}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:start}
+th{color:var(--mut);font-size:12.5px}
+td.num{font-family:Consolas,monospace;direction:ltr;unicode-bidi:isolate}
+.tblWrap{overflow:auto;max-height:340px}
+.log{max-height:230px;overflow:auto;display:grid;gap:8px;font-size:13px}
+.log div{background:rgba(0,0,0,.22);border-radius:11px;padding:9px 12px;line-height:1.6;border-inline-start:3px solid var(--acc);word-break:break-word}
+.log div.err{border-inline-start-color:var(--red)}.log div.ok{border-inline-start-color:var(--green)}
+.edu{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px}
+.edu .card{padding:17px;margin:0}.edu .ic{font-size:27px;display:inline-block;animation:bob 3.4s ease-in-out infinite}
+.edu h3{font-size:16px;margin:8px 0 6px}.edu p{color:var(--mut);font-size:13.5px;line-height:1.75}
+footer{margin-top:26px;text-align:center;color:var(--mut);font-size:14px;line-height:2}
+footer .contact a{display:inline-block;padding:10px 6px;margin:0 2px;font-weight:700;text-decoration:none}
+footer .contact a:hover{text-decoration:underline}
+#sabBtn{position:fixed;bottom:calc(22px + env(safe-area-inset-bottom));inset-inline-end:calc(22px + env(safe-area-inset-right));width:70px;height:70px;border-radius:50%;border:none;cursor:pointer;z-index:60;background:radial-gradient(circle at 32% 28%,#ff8fa3,#fb3b57 45%,#c40f35 100%);box-shadow:0 14px 36px rgba(251,59,87,.55),inset 0 -8px 18px rgba(0,0,0,.28),inset 0 8px 16px rgba(255,255,255,.35);transition:transform .2s;animation:sabFloat 3.4s ease-in-out infinite}
+#sabBtn:hover{animation:none;transform:scale(1.08)}#sabBtn:active{animation:none;transform:scale(.94)}
+@keyframes sabFloat{50%{transform:translateY(-6px)}}
+#sabBtn .eye{position:absolute;top:24px;width:15px;height:19px;background:#fff;border-radius:50%;overflow:hidden}
+#sabBtn .eye.l{inset-inline-start:17px}#sabBtn .eye.r{inset-inline-end:17px}
+#sabBtn .pupil{position:absolute;left:3.5px;top:5px;width:8px;height:9px;background:#14101f;border-radius:50%;transition:transform .12s}
+#sabPanel{position:fixed;bottom:calc(104px + env(safe-area-inset-bottom));inset-inline-end:calc(16px + env(safe-area-inset-right));width:min(380px,calc(100vw - 32px));height:min(540px,calc(100dvh - 130px));z-index:61;background:rgba(24,12,8,.97);border:1px solid var(--line);border-radius:22px;box-shadow:var(--sh);display:flex;flex-direction:column;overflow:hidden;animation:pop .3s cubic-bezier(.22,1.4,.36,1) both}
+@keyframes pop{from{opacity:0;transform:scale(.82) translateY(18px)}to{opacity:1;transform:none}}
+.sabHead{padding:15px 17px;background:linear-gradient(135deg,rgba(251,59,87,.30),rgba(194,65,12,.35));display:flex;align-items:center;gap:10px}
+.sabHead b{font-size:17px}.sabHead span{color:var(--mut);font-size:12px;display:block}
+#sabClose{margin-inline-start:auto;background:rgba(255,255,255,.12);border:none;color:#fff;width:44px;height:44px;border-radius:50%;cursor:pointer;font-size:16px}
+#sabMsgs{flex:1;overflow:auto;padding:15px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:88%;padding:11px 14px;border-radius:16px;font-size:14px;line-height:1.75;white-space:pre-wrap;word-break:break-word;animation:rise .3s ease both}
+.msg.bot{background:rgba(255,255,255,.08);border:1px solid var(--line);align-self:flex-start;border-start-start-radius:5px}
+.msg.me{background:linear-gradient(135deg,#c2410c,#be123c);align-self:flex-end;border-start-end-radius:5px}
+.msg.typing{opacity:.75;font-style:italic}
+#sabChips{display:flex;gap:7px;flex-wrap:wrap;padding:0 14px 10px}
+#sabChips .chip{font-size:12.5px;padding:11px 14px;min-height:44px}
+.sabFoot{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
+.sabFoot input{flex:1;direction:inherit;text-align:inherit}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+<svg class="logo" viewBox="0 0 72 72" aria-hidden="true"><g class="bob">
+<g stroke="#fb923c" stroke-width="3" stroke-linecap="round"><line x1="36" y1="36" x2="16" y2="18"/><line x1="36" y1="36" x2="56" y2="18"/><line x1="36" y1="36" x2="16" y2="54"/><line x1="36" y1="36" x2="56" y2="54"/></g>
+<g class="rotor"><ellipse cx="16" cy="16" rx="13" ry="3.2" fill="#facc15" opacity=".9"/><ellipse cx="16" cy="16" rx="3.2" ry="13" fill="#fb923c" opacity=".55"/></g>
+<g class="rotor rev"><ellipse cx="56" cy="16" rx="13" ry="3.2" fill="#facc15" opacity=".9"/><ellipse cx="56" cy="16" rx="3.2" ry="13" fill="#fb923c" opacity=".55"/></g>
+<g class="rotor rev"><ellipse cx="16" cy="56" rx="13" ry="3.2" fill="#facc15" opacity=".9"/><ellipse cx="16" cy="56" rx="3.2" ry="13" fill="#fb923c" opacity=".55"/></g>
+<g class="rotor"><ellipse cx="56" cy="56" rx="13" ry="3.2" fill="#facc15" opacity=".9"/><ellipse cx="56" cy="56" rx="3.2" ry="13" fill="#fb923c" opacity=".55"/></g>
+<rect x="26" y="28" width="20" height="15" rx="5" fill="#431407" stroke="#fb923c" stroke-width="2"/>
+<circle cx="36" cy="47" r="6.5" fill="#1e3a5f" stroke="#38bdf8" stroke-width="2"/><circle cx="36" cy="47" r="2.6" fill="#fb3b57"/>
+</g></svg>
+<div>
+<h1 id="hTitle"></h1>
+<p class="sub" id="hSub"></p>
+</div>
+<div class="spacer"></div>
+<button class="btn" id="langBtn" type="button">English</button>
+</header>
+
+<section class="card" id="dashSection" aria-label="dashboard">
+<div class="dashHead"><span class="liveDot"></span><h2 id="dashTitle"></h2><span class="srcBadge" id="srcBadge"></span><div class="spacer"></div>
+<button class="btn small" id="unitBtn" type="button"></button></div>
+<div class="gaugeBox">
+<div class="gauge"><svg width="168" height="168" viewBox="0 0 168 168"><circle class="track" cx="84" cy="84" r="72"/><circle class="val" id="gaugeVal" cx="84" cy="84" r="72" stroke-dasharray="452.4" stroke-dashoffset="452.4"/></svg>
+<div class="gaugeNum"><b id="gaugeNum">—</b><span id="gaugeLbl"></span></div></div>
+<div class="kpis" id="kpis"></div>
+</div>
+<div class="verdict" id="verdict"></div>
+<div class="statGrid" id="statGrid"></div>
+</section>
+
+<section class="card">
+<div class="dashHead" style="margin-bottom:8px"><h2 id="heatTitle" style="font-size:19px"></h2><div class="spacer"></div>
+<label class="checkRow"><input type="checkbox" id="outlineChk" checked><span id="outlineLbl"></span></label></div>
+<p class="hint" id="heatHint"></p>
+<div id="heatWrap" style="margin-top:12px"><canvas id="heatCanvas" width="960" height="720" tabindex="0" role="img" aria-label="thermal heatmap"></canvas><div id="probe" hidden></div></div>
+<div class="legend"><span id="legMin"></span><div class="bar" id="legBar"></div><span id="legMax"></span></div>
+<p class="hint" id="probeInfo" role="status"></p>
+<div class="charts" style="margin-top:16px">
+<div class="chartBox"><h3 id="histTitle"></h3><canvas class="chart" id="histChart" width="640" height="280" role="img" aria-label="histogram"></canvas><p class="hint" id="histHint"></p></div>
+<div class="chartBox"><h3 id="profTitle"></h3><canvas class="chart" id="profChart" width="640" height="280" role="img" aria-label="row and column profiles"></canvas><p class="hint" id="profHint"></p></div>
+</div>
+</section>
+
+<div class="grid">
+<section class="card">
+<h2 id="dataTitle" style="font-size:19px;margin-bottom:6px"></h2>
+<p class="hint" id="dataHint"></p>
+<label class="f" for="csvText" id="csvLbl" style="margin-top:14px"></label>
+<textarea id="csvText" rows="7" spellcheck="false" placeholder="38.2, 38.5, 39.1, 41.0&#10;38.0, 44.6, 52.3, 39.4&#10;37.8, 38.9, 39.0, 38.4"></textarea>
+<div class="row">
+<button class="btn primary small" id="loadCsvBtn" type="button"></button>
+<button class="btn small" id="uploadBtn" type="button"></button>
+<input type="file" id="fileInput" accept=".csv,.txt,text/csv,text/plain" hidden>
+<button class="btn small" id="sampleBtn" type="button"></button>
+<button class="btn small" id="clearBtn" type="button"></button>
+</div>
+<p class="hint" id="dataMsg" role="status"></p>
+<h3 id="expTitle" style="font-size:16px;margin:20px 0 4px"></h3>
+<div class="row">
+<button class="btn small" id="expHotBtn" type="button"></button>
+<button class="btn small" id="expJsonBtn" type="button"></button>
+<button class="btn small" id="expPngBtn" type="button"></button>
+</div>
+<p class="hint" id="expMsg" role="status"></p>
+</section>
+
+<section class="card">
+<h2 id="setTitle" style="font-size:19px;margin-bottom:14px"></h2>
+<div class="setGrid">
+<div><label class="f" for="thrRange"><span id="thrLbl"></span>: <span class="setVal" id="thrVal"></span></label>
+<input type="range" id="thrRange" min="2" max="30" step="0.5" value="10"><p class="hint" id="thrHint"></p></div>
+<div><label class="f" for="paletteSel" id="palLbl"></label>
+<select id="paletteSel"><option value="iron">Iron / حديدي</option><option value="rainbow">Rainbow / قوس قزح</option><option value="gray">Gray / رمادي</option></select>
+<p class="hint" id="palHint"></p></div>
+<div><label class="f" for="epsRange"><span id="epsLbl"></span>: <span class="setVal" id="epsVal"></span></label>
+<input type="range" id="epsRange" min="0.5" max="1" step="0.01" value="0.95"><p class="hint" id="epsHint"></p></div>
+<div><label class="f" for="reflInput" id="reflLbl"></label>
+<input type="number" id="reflInput" value="25" step="0.5" min="-50" max="200"><p class="hint" id="reflHint"></p></div>
+</div>
+<label class="checkRow" style="margin-top:8px"><input type="checkbox" id="corrChk"><span id="corrLbl"></span></label>
+<p class="hint" id="corrHint"></p>
+<h3 id="logTitle" style="font-size:16px;margin:20px 0 10px"></h3>
+<div class="log" id="eventLog" aria-live="polite"></div>
+</section>
+</div>
+
+<section class="card">
+<h2 id="clusTitle" style="font-size:19px;margin-bottom:6px"></h2>
+<p class="hint" id="clusHint"></p>
+<div class="tblWrap" style="margin-top:12px"><table><thead><tr id="clusHead"></tr></thead><tbody id="clusBody"></tbody></table></div>
+</section>
+
+<section class="edu" id="edu"></section>
+
+<footer>
+<div id="credit"></div>
+<div class="contact">
+<span id="contactLbl"></span>
+<a href="https://instagram.com/hd34" target="_blank" rel="noopener">Instagram @hd34</a> ·
+<a href="tel:+17633422732">+17633422732</a> ·
+<a href="tel:+447576061496">+447576061496</a>
+</div>
+</footer>
+</div>
+
+<button id="sabBtn" type="button" aria-label="Sabouna AI" aria-expanded="false"><span class="eye l"><span class="pupil"></span></span><span class="eye r"><span class="pupil"></span></span></button>
+<div id="sabPanel" hidden role="dialog" aria-label="Sabouna AI">
+<div class="sabHead"><div><b id="sabName">صابونة AI</b><span id="sabSub"></span></div><button id="sabClose" type="button" aria-label="Close">✕</button></div>
+<div id="sabMsgs" aria-live="polite"></div>
+<div id="sabChips"></div>
+<div class="sabFoot"><input type="text" id="sabInput" autocomplete="off" aria-label="Sabouna AI"><button class="btn primary small" id="sabSend" type="button"></button></div>
+</div>
+
+<script>
+"use strict";
+/*PURE-START*/
+const MAX_CELLS=262144,MAX_DIM=512;
+function parseMatrix(text){
+ if(!text||!String(text).trim())return{error:"empty"};
+ const lines=String(text).trim().split(/\r?\n/).map(l=>l.trim()).filter(l=>l.length);
+ if(!lines.length)return{error:"empty"};
+ if(lines.length>MAX_DIM)return{error:"toobig",rows:lines.length,cols:lines[0].split(/[;,\t ]+/).filter(x=>x.length).length};
+ const matrix=[];let cols=-1,bad=0,emptyCells=0;
+ for(const line of lines){
+  let parts;
+  if(line.includes(";")){
+   // European export: semicolon columns, decimal commas (38,5;39,1)
+   parts=line.split(";").map(x=>x.trim());
+  }else if(/^[-+0-9]+,[0-9]+(?:[ \t]+[-+0-9]+,[0-9]+)+$/.test(line)){
+   parts=line.split(/[ \t]+/); // decimal commas, space-separated
+  }else if(line.includes(",")){
+   parts=line.split(",").map(x=>x.trim());
+  }else{
+   parts=line.split(/[\t ]+/).filter(x=>x.length);
+  }
+  if(parts.some(x=>!x.length))emptyCells+=parts.filter(x=>!x.length).length;
+  if(cols<0){cols=parts.length;if(cols>MAX_DIM)return{error:"toobig",rows:lines.length,cols}}
+  if(parts.length!==cols)return{error:"ragged",expected:cols,got:parts.length,row:matrix.length+1};
+  const row=[];
+  for(const part of parts){
+   let tok=part;
+   if(/^-?\d+,\d+([eE][-+]?\d+)?$/.test(tok))tok=tok.replace(",",".");
+   else if(tok.includes(","))tok=""; // ambiguous comma use: reject, never guess
+   if(/[ \t]/.test(tok))tok="";
+   const v=tok===""?NaN:Number(tok);
+   if(!Number.isFinite(v))bad++;
+   row.push(v);
+  }
+  matrix.push(row);
+ }
+ if(emptyCells)return{error:"emptycells",bad:emptyCells};
+ if(bad)return{error:"nonnumeric",bad};
+ if(!cols||cols<1||!matrix.length)return{error:"empty"};
+ if(matrix.length*cols>MAX_CELLS)return{error:"toobig",rows:matrix.length,cols};
+ return{matrix,rows:matrix.length,cols};
+}
+function percentile(sorted,p){
+ if(!sorted.length)return NaN;if(sorted.length===1)return sorted[0];
+ const idx=(sorted.length-1)*p,lo=Math.floor(idx),hi=Math.ceil(idx);
+ return sorted[lo]+(sorted[hi]-sorted[lo])*(idx-lo);
+}
+function computeStats(matrix,threshold){
+ const rows=matrix.length,cols=matrix[0].length,flat=[];
+ for(const r of matrix)for(const v of r)flat.push(v);
+ const sorted=[...flat].sort((a,b)=>a-b),n=flat.length;
+ const min=sorted[0],max=sorted[n-1];
+ const mean=flat.reduce((s,v)=>s+v,0)/n;
+ const median=percentile(sorted,.5),p5=percentile(sorted,.05),p95=percentile(sorted,.95);
+ const variance=flat.reduce((s,v)=>s+(v-mean)*(v-mean),0)/n,std=Math.sqrt(variance);
+ let hot=0,cold=0,maxGrad=0;
+ for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+  const v=matrix[r][c];
+  if(v>median+threshold)hot++;
+  if(v<median-threshold)cold++;
+  if(c+1<cols)maxGrad=Math.max(maxGrad,Math.abs(v-matrix[r][c+1]));
+  if(r+1<rows)maxGrad=Math.max(maxGrad,Math.abs(v-matrix[r+1][c]));
+ }
+ const deltaT=max-median;
+ const uniformity=Math.max(0,Math.min(100,100-6*std));
+ let severity="normal";
+ if(deltaT>=30)severity="critical";else if(deltaT>=20)severity="high";
+ else if(deltaT>=10)severity="elevated";else if(deltaT>=5)severity="watch";
+ const rowMeans=matrix.map(r=>r.reduce((s,v)=>s+v,0)/cols);
+ const colMeans=[];for(let c=0;c<cols;c++){let s=0;for(let r=0;r<rows;r++)s+=matrix[r][c];colMeans.push(s/rows)}
+ return{rows,cols,n,min,max,mean,median,p5,p95,std,deltaT,hot,hotPct:hot/n*100,cold,coldPct:cold/n*100,maxGrad,uniformity,severity,rowMeans,colMeans,threshold};
+}
+function findClusters(matrix,median,threshold){
+ const rows=matrix.length,cols=matrix[0].length,seen=new Uint8Array(rows*cols),clusters=[];
+ const isHot=(r,c)=>matrix[r][c]>median+threshold;
+ for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+  if(seen[r*cols+c]||!isHot(r,c))continue;
+  const stack=[[r,c]];seen[r*cols+c]=1;let size=0,peak=-Infinity,sum=0,sr=0,sc=0;
+  while(stack.length){const[cr,cc]=stack.pop();size++;sr+=cr;sc+=cc;sum+=matrix[cr][cc];peak=Math.max(peak,matrix[cr][cc]);
+   for(const[dr,dc]of[[1,0],[-1,0],[0,1],[0,-1]]){const nr=cr+dr,nc=cc+dc;
+    if(nr>=0&&nr<rows&&nc>=0&&nc<cols&&!seen[nr*cols+nc]&&isHot(nr,nc)){seen[nr*cols+nc]=1;stack.push([nr,nc])}}}
+  clusters.push({size,peak,mean:sum/size,centroidRow:sr/size,centroidCol:sc/size});
+ }
+ return clusters.sort((a,b)=>b.size-a.size||b.peak-a.peak);
+}
+function correctTempC(tMeasC,eps,tReflC){
+ if(eps>=1)return tMeasC;
+ const tm=tMeasC+273.15,tr=tReflC+273.15;
+ const rad=(Math.pow(tm,4)-(1-eps)*Math.pow(tr,4))/eps;
+ return Math.pow(Math.max(rad,0),.25)-273.15;
+}
+const PALETTES={
+ iron:[[0,0,0],[80,0,90],[160,20,60],[220,80,10],[250,160,20],[252,230,120],[255,255,255]],
+ rainbow:[[40,0,120],[0,60,220],[0,200,200],[40,210,60],[250,230,0],[250,120,0],[230,0,0]],
+ gray:[[0,0,0],[255,255,255]]
+};
+function paletteColor(name,t){
+ const stops=PALETTES[name]||PALETTES.iron;
+ const x=Math.max(0,Math.min(1,t))*(stops.length-1),i=Math.min(stops.length-2,Math.floor(x)),f=x-i;
+ return[0,1,2].map(k=>Math.round(stops[i][k]+(stops[i+1][k]-stops[i][k])*f));
+}
+function makeSample(){
+ const rows=48,cols=64,matrix=[];let seed=1234567;
+ const rnd=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648};
+ const peaks=[[12,16,30,3.2],[30,44,22,4.5],[38,12,17,2.6],[8,52,13,2.2]];
+ for(let r=0;r<rows;r++){const row=[];
+  for(let c=0;c<cols;c++){
+   let v=37.5+r*.045+c*.02+Math.sin(c/9)*.5+(rnd()-.5)*1.1;
+   if(r%12===0||c%16===0)v-=1.6;
+   for(const[pr,pc,amp,sig]of peaks){const d2=(r-pr)*(r-pr)+(c-pc)*(c-pc);v+=amp*Math.exp(-d2/(2*sig*sig))}
+   row.push(Math.round(v*10)/10);
+  }matrix.push(row)}
+ return matrix;
+}
+/*PURE-END*/
+const $=s=>document.querySelector(s);
+let lang="ar",unit="C",rawMatrix=null,source="sample",stats=null,clusters=[],logLines=[],histAnim=null;
+const T={
+ar:{title:"استوديو الفحص الحراري للمسيّرات",sub:"حلّل مصفوفة حرارة راديومترية حقيقية من كاميرا FLIR على مسيّرتك (CSV بدرجات °C لكل بكسل): خريطة حرارية تفاعلية، بقع ساخنة وتجميعات محسوبة فعلياً، تصحيح انبعاثية بالمعادلة الفيزيائية، ولوحة تحكم حية — مثل منصات فحص الألواح الشمسية والأسطح في أمريكا وأوروبا، بالعربي.",
+dash:"لوحة التحكم الحية",gauge:"درجة انتظام الحرارة ٪",unitBtn:"الوحدة الحالية °C — بدّل إلى °F",
+srcSample:"عيّنة اصطناعية للتجربة — ليست قياساً حقيقياً",srcReal:"بياناتك الحقيقية المحمّلة",srcRestored:"بياناتك المحفوظة من آخر جلسة",
+kpi:{max:"أعلى حرارة",min:"أدنى حرارة",median:"الوسيط",mean:"المتوسط",delta:"ΔT الأعلى − الوسيط",hot:"خلايا ساخنة",cold:"خلايا باردة",clus:"تجميعات ساخنة"},
+sev:{normal:"طبيعي",watch:"مراقبة",elevated:"مرتفع",high:"عالٍ",critical:"حرج"},
+verdict:(sev,d,thr,b)=>`حكم الخطورة (استدلالي): <b>${sev}</b> — ΔT = ${d} فوق الوسيط. نطاقات استدلالية شفافة على ΔT: أقل من ${b[0]} طبيعي، ${b[0]}–${b[1]} مراقبة، ${b[1]}–${b[2]} مرتفع، ${b[2]}–${b[3]} عالٍ، ${b[3]}+ حرج. هذا فرز أولي وليس شهادة فحص معتمدة، وعتبة البقعة الساخنة الحالية +${thr} فوق الوسيط.`,
+stat:{p5:"المئوي 5 (p5)",p95:"المئوي 95 (p95)",std:"الانحراف المعياري",grad:"أعلى تدرّج بين خليتين متجاورتين",size:"حجم المصفوفة",cells:"عدد الخلايا",unif:"الانتظام = max(0, 100 − 6×σ)",hotPct:"نسبة الخلايا الساخنة"},
+heat:"الخريطة الحرارية",heatHint:"مرّر أو المس أي نقطة لقراءة حرارة الخلية وفرقها عن الوسيط. الإطار الأبيض يحدّد الخلايا الساخنة فوق العتبة.",
+outline:"تحديد البقع الساخنة",probeNone:"لم تُفحص خلية بعد — مرّر المؤشر فوق الخريطة.",
+probe:(r,c,v,d)=>`الصف ${r}، العمود ${c}: ${v} (Δ عن الوسيط ${d})`,
+hist:"توزيع درجات الحرارة (Histogram)",histHint:"24 خانة محسوبة من كل خلايا المصفوفة الفعلية؛ الخط المتقطع = الوسيط.",
+prof:"متوسطات الصفوف والأعمدة",profHint:"البرتقالي = متوسط كل صف، السماوي = متوسط كل عمود — يكشفان خطوط السخونة الممتدة.",
+rowLbl:"صفوف",colLbl:"أعمدة",
+data:"بيانات الحرارة الراديومترية",dataHint:"صدّر مصفوفة الحرارة من برنامج كاميرتك الحرارية (FLIR Tools / DJI Thermal Analysis) كـ CSV: كل صف = صف بكسلات، والقيم بدرجات °C مفصولة بفواصل. تُعالج بياناتك على جهازك فقط ولا تُرفع لأي خادم.",
+csvLbl:"الصق مصفوفة CSV هنا",loadCsv:"▶ تحليل الملصق",upload:"⬆ رفع ملف CSV",sample:"🧪 عيّنة اصطناعية (ألواح شمسية)",clear:"مسح المحفوظ",
+exp:"التصدير",expHot:"⬇ البقع الساخنة CSV",expJson:"⬇ تقرير JSON كامل",expPng:"⬇ الخريطة PNG",
+settings:"إعدادات التحليل",thr:"عتبة البقعة الساخنة فوق الوسيط",thrHint:"خلية أعلى من الوسيط + العتبة تُعدّ ساخنة، وأدنى من الوسيط − العتبة باردة. الافتراضي +10° كما في فرز الألواح الشمسية الشائع.",
+pal:"لوحة الألوان",palHint:"Iron هي لوحة FLIR الكلاسيكية، Rainbow تبرز الفروق الصغيرة، Gray للطباعة.",
+eps:"الانبعاثية ε (Emissivity)",epsHint:"زجاج الألواح ~0.85–0.95، المعادن اللامعة أقل بكثير. القيمة الخاطئة تشوّه كل القراءات.",
+refl:"حرارة الانعكاس الظاهرية °C",reflHint:"حرارة ما ينعكس على السطح (سماء/محيط) كما تُضبط في الكاميرا.",
+corr:"تفعيل تصحيح الانبعاثية والانعكاس",corrHint:"يُطبَّق فعلياً على كل خلية: T_corr = ((T_meas⁴ − (1−ε)·T_refl⁴)/ε)^¼ بالكلفن. أطفئه إن كانت كاميرتك قد صحّحت أصلاً عند التصدير.",
+log:"سجل الأحداث الحقيقي",
+clus:"تجميعات البقع الساخنة (مكونات متصلة)",clusHint:"خلايا ساخنة متجاورة أفقياً/عمودياً تُجمَّع بتجميع واحد (4-connectivity) — تجميع كبير بقمة عالية أولوية فحص ميداني.",
+clusHead:["#","الحجم (خلية)","القمة","متوسط التجميع","مركز الثقل (صف، عمود)"],
+clusNone:"لا تجميعات ساخنة فوق العتبة الحالية — اخفض العتبة أو حمّل بيانات أخرى.",clusShown:(a,b)=>`يُعرض أكبر ${a} تجميعاً من أصل ${b} — الباقي موجود في تقرير JSON (حتى 100).`,
+credit:"المبرمج مرتضى / Programmer Mortada — مشروع حقيقي من برنامج 10 مشاريع يومياً",contact:"للتواصل:",
+msgEmpty:"المصفوفة فارغة — الصق قيماً أو ارفع ملفاً أو جرّب العيّنة الاصطناعية.",
+msgRagged:(r,e,g)=>`صفوف غير متساوية: الصف ${r} فيه ${g} قيمة والمتوقع ${e}. صحّح الملف — لم تُحمَّل بيانات ناقصة.`,
+msgEmptyCells:n=>`فيه ${n} خلية فارغة (فواصل زائدة/متتالية) — المصفوفة لازم تكون أرقاماً كاملة بلا فراغات. لم يتغير شيء.`,
+msgBad:n=>`فيه ${n} خلية غير رقمية — نظّف التصدير من العناوين/النصوص ثم أعد المحاولة. لم يتغير شيء.`,
+msgBig:(r,c)=>`المصفوفة أكبر من الحد: ${r}×${c}. الحد الأقصى ${MAX_DIM}×${MAX_DIM} وبما لا يتجاوز ${MAX_CELLS.toLocaleString("en")} خلية حتى يبقى التحليل سريعاً على الهاتف. قلّص التصدير أو قسّمه.`,
+msgLoaded:(r,c)=>`حُمّلت مصفوفة حقيقية ${r}×${c} وحُسبت كل المؤشرات منها ✓`,
+msgSample:"حُمّلت عيّنة اصطناعية مولّدة رياضياً (ألواح شمسية ببقع ساخنة) للتجربة فقط — ليست قياساً حقيقياً.",
+msgCleared:"مُسحت البيانات والإعدادات المحفوظة من هذا المتصفح، ورجعنا للعيّنة الاصطناعية.",
+msgExported:f=>`نُزّل ${f} ✓`,msgNoHot:"لا خلايا ساخنة فوق العتبة الحالية لتصديرها.",
+evLoad:(r,c,src)=>`حُمّلت مصفوفة ${r}×${c} (${src})`,evThr:v=>`عتبة البقعة الساخنة صارت +${v}`,evCorr:on=>on?"فُعّل تصحيح الانبعاثية على كل الخلايا":"أُطفئ تصحيح الانبعاثية — القيم كما قِيست",
+evExport:f=>`صُدّر ${f}`,evUnit:u=>`وحدة العرض صارت ${u}`,evPal:p=>`لوحة الألوان صارت ${p}`,
+edu:[["🚁","ليش مسيّرة + حراري؟","كاميرا FLIR راديومترية على مسيّرة تمسح مزرعة ألواح شمسية أو سطحاً أو خط كهرباء بدقائق، وكل بكسل يحمل حرارة حقيقية — البقعة الساخنة تعني خلية تالفة أو وصلة مرتخية قبل أن تفشل."],
+["🌡️","ΔT أهم من الحرارة المطلقة","لوح بدرجة 60° ظهراً قد يكون طبيعياً، لكن خلية أعلى من وسيط اللوح بـ15° علامة عطل. لهذا يحسب الاستوديو كل شيء نسبةً إلى الوسيط لا إلى رقم ثابت."],
+["🎛️","الانبعاثية تصنع أو تكسر القياس","الكاميرا تقيس إشعاعاً لا حرارة؛ سطح لامع بانبعاثية منخفضة يعكس السماء الباردة فيبدو أبرد مما هو. ضبط ε وحرارة الانعكاس صحّ هو الفرق بين فحص مهني وتخمين."]],
+sabSub:"مساعد الفحص الحراري — اسألني عن بياناتك",sabPh:"اسأل صابونة…",send:"إرسال",
+chips:["شنو هذا المشروع؟","كم بقعة ساخنة عندي؟","شنو ΔT والخطورة؟","شنو الانبعاثية؟"],
+sabHello:"أهلاً! أنا صابونة AI 🔴 اسألني عن الخريطة الحرارية أو البقع الساخنة في بياناتك الحالية أو الانبعاثية، أو أي سؤال عام."},
+en:{title:"Drone Thermal Inspection Studio",sub:"Analyze a real radiometric temperature matrix from a FLIR camera on your drone (CSV of °C per pixel): interactive heatmap, truly computed hotspots and clusters, physics-based emissivity correction, and a live dashboard — like US/EU solar-panel and roof inspection platforms, in Arabic and English.",
+dash:"Live Dashboard",gauge:"Thermal uniformity score %",unitBtn:"Current unit °C — switch to °F",
+srcSample:"Synthetic demo sample — not a real measurement",srcReal:"Your loaded real data",srcRestored:"Your saved data from last session",
+kpi:{max:"Max temperature",min:"Min temperature",median:"Median",mean:"Mean",delta:"ΔT max − median",hot:"Hotspot cells",cold:"Cold-spot cells",clus:"Hotspot clusters"},
+sev:{normal:"Normal",watch:"Watch",elevated:"Elevated",high:"High",critical:"Critical"},
+verdict:(sev,d,thr,b)=>`Severity verdict (heuristic): <b>${sev}</b> — ΔT = ${d} above the median. Transparent heuristic bands on ΔT: under ${b[0]} normal, ${b[0]}–${b[1]} watch, ${b[1]}–${b[2]} elevated, ${b[2]}–${b[3]} high, ${b[3]}+ critical. This is first-pass triage, not a certified inspection, and the current hotspot threshold is +${thr} above the median.`,
+stat:{p5:"5th percentile (p5)",p95:"95th percentile (p95)",std:"Standard deviation σ",grad:"Max adjacent-cell gradient",size:"Matrix size",cells:"Cell count",unif:"Uniformity = max(0, 100 − 6×σ)",hotPct:"Hotspot cell share"},
+heat:"Thermal heatmap",heatHint:"Hover or touch any point to read that cell's temperature and its Δ vs the median. White outlines mark hotspot cells above threshold.",
+outline:"Outline hotspots",probeNone:"No cell probed yet — move the pointer over the heatmap.",
+probe:(r,c,v,d)=>`Row ${r}, column ${c}: ${v} (Δ vs median ${d})`,
+hist:"Temperature histogram",histHint:"24 bins computed from every actual matrix cell; dashed line = median.",
+prof:"Row & column mean profiles",profHint:"Orange = mean of each row, cyan = mean of each column — they reveal extended hot lines.",
+rowLbl:"Rows",colLbl:"Columns",
+data:"Radiometric temperature data",dataHint:"Export the temperature matrix from your thermal camera software (FLIR Tools / DJI Thermal Analysis) as CSV: each row = a pixel row, values in °C separated by commas. Your data is processed only on your device and never uploaded.",
+csvLbl:"Paste the CSV matrix here",loadCsv:"▶ Analyze pasted data",upload:"⬆ Upload CSV file",sample:"🧪 Synthetic sample (solar panels)",clear:"Clear saved data",
+exp:"Export",expHot:"⬇ Hotspots CSV",expJson:"⬇ Full JSON report",expPng:"⬇ Heatmap PNG",
+settings:"Analysis settings",thr:"Hotspot threshold above median",thrHint:"A cell above median + threshold is hot; below median − threshold is cold. Default +10° matches common solar-panel triage.",
+pal:"Color palette",palHint:"Iron is the classic FLIR palette, Rainbow highlights small differences, Gray suits printing.",
+eps:"Emissivity ε",epsHint:"Panel glass ~0.85–0.95; shiny metals far lower. A wrong value distorts every reading.",
+refl:"Reflected apparent temperature °C",reflHint:"Temperature of what reflects off the surface (sky/surroundings), as set in the camera.",
+corr:"Apply emissivity + reflected-temp correction",corrHint:"Applied for real to every cell: T_corr = ((T_meas⁴ − (1−ε)·T_refl⁴)/ε)^¼ in Kelvin. Turn it off if your camera already corrected on export.",
+log:"Real event log",
+clus:"Hotspot clusters (connected components)",clusHint:"Hot cells adjacent horizontally/vertically form one cluster (4-connectivity) — a large cluster with a high peak is a field-inspection priority.",
+clusHead:["#","Size (cells)","Peak","Cluster mean","Centroid (row, col)"],
+clusNone:"No hotspot clusters above the current threshold — lower the threshold or load other data.",clusShown:(a,b)=>`Showing the largest ${a} of ${b} clusters — the rest are in the JSON report (up to 100).`,
+credit:"Programmer Mortada / المبرمج مرتضى — a real project from the 10-projects-a-day program",contact:"Contact:",
+msgEmpty:"The matrix is empty — paste values, upload a file, or try the synthetic sample.",
+msgRagged:(r,e,g)=>`Ragged rows: row ${r} has ${g} values, expected ${e}. Fix the file — no partial data was loaded.`,
+msgEmptyCells:n=>`There are ${n} empty cells (extra/consecutive separators) — the matrix must be complete numbers with no gaps. Nothing changed.`,
+msgBad:n=>`There are ${n} non-numeric cells — clean headers/text out of the export and retry. Nothing changed.`,
+msgBig:(r,c)=>`Matrix too large: ${r}×${c}. Maximum is ${MAX_DIM}×${MAX_DIM} and at most ${MAX_CELLS.toLocaleString("en")} cells so analysis stays fast on a phone. Downsample or split the export.`,
+msgLoaded:(r,c)=>`Loaded a real ${r}×${c} matrix and computed every indicator from it ✓`,
+msgSample:"Loaded a mathematically generated synthetic sample (solar panels with hotspots) for trying the tool only — not a real measurement.",
+msgCleared:"Saved data and settings were cleared from this browser; back to the synthetic sample.",
+msgExported:f=>`Downloaded ${f} ✓`,msgNoHot:"No hotspot cells above the current threshold to export.",
+evLoad:(r,c,src)=>`Loaded ${r}×${c} matrix (${src})`,evThr:v=>`Hotspot threshold set to +${v}`,evCorr:on=>on?"Emissivity correction applied to every cell":"Emissivity correction off — values as measured",
+evExport:f=>`Exported ${f}`,evUnit:u=>`Display unit set to ${u}`,evPal:p=>`Palette set to ${p}`,
+edu:[["🚁","Why drone + thermal?","A radiometric FLIR camera on a drone scans a solar farm, roof or power line in minutes, and every pixel carries a real temperature — a hotspot means a failed cell or loose connection before it breaks."],
+["🌡️","ΔT beats absolute temperature","A panel at 60° at noon can be normal, but a cell 15° above the panel median signals a fault. That is why this studio computes everything relative to the median, not a fixed number."],
+["🎛️","Emissivity makes or breaks it","The camera measures radiation, not temperature; a shiny low-emissivity surface reflects the cold sky and looks cooler than it is. Setting ε and reflected temperature right is the difference between professional inspection and guessing."]],
+sabSub:"Thermal inspection assistant — ask about your data",sabPh:"Ask Sabouna…",send:"Send",
+chips:["What is this project?","How many hotspots do I have?","What is ΔT and severity?","What is emissivity?"],
+sabHello:"Hi! I'm Sabouna AI 🔴 Ask me about the heatmap, the hotspots in your current data, or emissivity — or anything general."}
+};
+function settings(){return{thr:+$("#thrRange").value,palette:$("#paletteSel").value,eps:+$("#epsRange").value,refl:+$("#reflInput").value||0,corr:$("#corrChk").checked,outline:$("#outlineChk").checked}}
+function fmtT(c){const v=unit==="F"?c*9/5+32:c;return v.toFixed(1)+"°"+unit}
+function fmtD(c){const v=unit==="F"?c*9/5:c;return (v>=0?"+":"")+v.toFixed(1)+"°"+unit}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function workingMatrix(){
+ const s=settings();
+ if(!s.corr)return rawMatrix;
+ return rawMatrix.map(r=>r.map(v=>correctTempC(v,s.eps,s.refl)));
+}
+let workMatrix=null;
+function recompute(){
+ const s=settings();workMatrix=workingMatrix();
+ stats=computeStats(workMatrix,s.thr);
+ clusters=findClusters(workMatrix,stats.median,s.thr);
+ renderDashboard();drawHeatmap();drawHist(true);drawProfiles();renderClusters();renderSettings();saveState();
+}
+function renderDashboard(){
+ if(!stats||!workMatrix)return;
+ const t=T[lang],s=stats;
+ const badge=$("#srcBadge");
+ badge.textContent=source==="sample"?t.srcSample:source==="restored"?t.srcRestored:t.srcReal;
+ badge.className="srcBadge"+(source==="sample"?"":" real");
+ $("#gaugeNum").textContent=s.uniformity.toFixed(0)+"%";
+ $("#gaugeVal").style.strokeDashoffset=(452.4*(1-s.uniformity/100)).toFixed(1);
+ const items=[["🔥",fmtT(s.max),t.kpi.max],["❄️",fmtT(s.min),t.kpi.min],["🎯",fmtT(s.median),t.kpi.median],
+ ["📊",fmtT(s.mean),t.kpi.mean],["🌡️",fmtD(s.deltaT),t.kpi.delta],
+ ["🔴",s.hot+" ("+s.hotPct.toFixed(1)+"%)",t.kpi.hot],["🔵",String(s.cold),t.kpi.cold],["🧩",String(clusters.length),t.kpi.clus]];
+ $("#kpis").innerHTML=items.map(i=>`<div class="kpi"><span class="ic" aria-hidden="true">${i[0]}</span><b>${i[1]}</b><span>${i[2]}</span></div>`).join("");
+ const sevColor={normal:"var(--green)",watch:"var(--yel)",elevated:"var(--amber)",high:"var(--acc)",critical:"var(--red)"}[s.severity];
+ $("#verdict").style.borderColor=sevColor;
+ $("#verdict").innerHTML=t.verdict(t.sev[s.severity],fmtD(s.deltaT),fmtD(s.threshold).slice(1),[5,10,20,30].map(x=>fmtD(x).slice(1)));
+ const st=t.stat;
+ $("#statGrid").innerHTML=[
+  [fmtT(s.p5),st.p5],[fmtT(s.p95),st.p95],[fmtD(s.std).slice(1),st.std],[fmtD(s.maxGrad).slice(1),st.grad],
+  [s.rows+"×"+s.cols,st.size],[s.n.toLocaleString("en"),st.cells],[s.uniformity.toFixed(1)+"%",st.unif],[s.hotPct.toFixed(2)+"%",st.hotPct]
+ ].map(x=>`<div><b>${x[0]}</b>${x[1]}</div>`).join("");
+ $("#legMin").textContent=fmtT(s.min);$("#legMax").textContent=fmtT(s.max);
+ const stops=PALETTES[settings().palette].map((c,i,a)=>`rgb(${c.join(",")}) ${Math.round(i/(a.length-1)*100)}%`).join(",");
+ $("#legBar").style.background=`linear-gradient(90deg,${stops})`;
+}
+function drawHeatmap(){
+ if(!stats||!workMatrix)return;
+ const s=stats,rows=s.rows,cols=s.cols,pal=settings().palette;
+ const off=document.createElement("canvas");off.width=cols;off.height=rows;
+ const octx=off.getContext("2d"),img=octx.createImageData(cols,rows),range=(s.max-s.min)||1;
+ for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+  const[colR,colG,colB]=paletteColor(pal,(workMatrix[r][c]-s.min)/range),i=(r*cols+c)*4;
+  img.data[i]=colR;img.data[i+1]=colG;img.data[i+2]=colB;img.data[i+3]=255;
+ }
+ octx.putImageData(img,0,0);
+ const cv=$("#heatCanvas"),W=960,H=Math.max(120,Math.min(900,Math.round(W*rows/cols)));
+ cv.width=W;cv.height=H;
+ const ctx=cv.getContext("2d");ctx.imageSmoothingEnabled=false;
+ ctx.drawImage(off,0,0,W,H);
+ if(settings().outline&&s.hot>0&&s.hot<=20000){
+  const cw=W/cols,ch=H/rows,thr=s.median+s.threshold;
+  ctx.strokeStyle="rgba(255,255,255,.95)";ctx.lineWidth=Math.max(1.4,Math.min(cw,ch)*.14);
+  ctx.beginPath();
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+   if(workMatrix[r][c]<=thr)continue;
+   const x=c*cw,y=r*ch;
+   if(r===0||workMatrix[r-1][c]<=thr){ctx.moveTo(x,y);ctx.lineTo(x+cw,y)}
+   if(r===rows-1||workMatrix[r+1][c]<=thr){ctx.moveTo(x,y+ch);ctx.lineTo(x+cw,y+ch)}
+   if(c===0||workMatrix[r][c-1]<=thr){ctx.moveTo(x,y);ctx.lineTo(x,y+ch)}
+   if(c===cols-1||workMatrix[r][c+1]<=thr){ctx.moveTo(x+cw,y);ctx.lineTo(x+cw,y+ch)}
+  }
+  ctx.stroke();
+ }
+}
+function histBins(){
+ const s=stats,bins=new Array(24).fill(0),range=(s.max-s.min)||1;
+ for(const row of workMatrix)for(const v of row){
+  let i=Math.floor((v-s.min)/range*24);if(i>23)i=23;bins[i]++;
+ }
+ return bins;
+}
+let histShown=null;
+function drawHist(animate){
+ if(!stats||!workMatrix)return;
+ const bins=histBins(),s=stats;
+ const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+ const from=histShown&&histShown.length===24?histShown:bins.map(()=>0);
+ const start=performance.now(),dur=animate&&!reduced?550:0;
+ if(histAnim)cancelAnimationFrame(histAnim);
+ const frame=now=>{
+  const k=dur?Math.min(1,(now-start)/dur):1,e=1-Math.pow(1-k,3);
+  const cur=bins.map((b,i)=>from[i]+(b-from[i])*e);
+  paintHist(cur,s);
+  if(k<1)histAnim=requestAnimationFrame(frame);else histShown=bins;
+ };
+ histAnim=requestAnimationFrame(frame);
+}
+function paintHist(bins,s){
+ const c=$("#histChart"),ctx=c.getContext("2d"),W=c.width,H=c.height;
+ ctx.clearRect(0,0,W,H);ctx.direction="ltr";
+ const maxB=Math.max(...bins,1),bw=(W-70)/24;
+ ctx.strokeStyle="rgba(255,255,255,.15)";ctx.beginPath();ctx.moveTo(44,H-36);ctx.lineTo(W-12,H-36);ctx.stroke();
+ bins.forEach((b,i)=>{
+  const h=(H-80)*b/maxB,x=44+i*bw;
+  const grad=ctx.createLinearGradient(0,H-36-h,0,H-36);
+  grad.addColorStop(0,"#fb923c");grad.addColorStop(1,"#be123c");
+  ctx.fillStyle=grad;
+  ctx.beginPath();ctx.roundRect(x+1.5,H-36-h,bw-3,Math.max(h,1),4);ctx.fill();
+ });
+ const range=(s.max-s.min)||1,mx=44+(W-70)*(s.median-s.min)/range;
+ ctx.strokeStyle="#38bdf8";ctx.lineWidth=2.5;ctx.setLineDash([7,6]);
+ ctx.beginPath();ctx.moveTo(mx,16);ctx.lineTo(mx,H-36);ctx.stroke();ctx.setLineDash([]);
+ ctx.fillStyle="#d8b8a6";ctx.font="19px sans-serif";ctx.textAlign="left";
+ ctx.fillText(fmtT(s.min),44,H-10);ctx.textAlign="right";ctx.fillText(fmtT(s.max),W-12,H-10);
+ ctx.fillStyle="#38bdf8";ctx.textAlign="center";ctx.fillText(fmtT(s.median),mx,14+16);
+}
+function drawProfiles(){
+ if(!stats)return;
+ const c=$("#profChart"),ctx=c.getContext("2d"),W=c.width,H=c.height,s=stats;
+ ctx.clearRect(0,0,W,H);ctx.direction="ltr";
+ const all=[...s.rowMeans,...s.colMeans],lo=Math.min(...all),hi=Math.max(...all),range=(hi-lo)||1;
+ const line=(arr,color)=>{
+  ctx.strokeStyle=color;ctx.lineWidth=3;ctx.beginPath();
+  arr.forEach((v,i)=>{
+   const x=44+(W-70)*(arr.length===1?.5:i/(arr.length-1)),y=H-40-(H-84)*(v-lo)/range;
+   i?ctx.lineTo(x,y):ctx.moveTo(x,y);
+  });ctx.stroke();
+ };
+ ctx.strokeStyle="rgba(255,255,255,.15)";ctx.lineWidth=1;
+ ctx.beginPath();ctx.moveTo(44,H-40);ctx.lineTo(W-12,H-40);ctx.stroke();
+ line(s.rowMeans,"#fb923c");line(s.colMeans,"#38bdf8");
+ ctx.font="19px sans-serif";ctx.textAlign="left";
+ ctx.fillStyle="#fb923c";ctx.fillText("— "+T[lang].rowLbl+" ("+s.rows+")",48,26);
+ ctx.fillStyle="#38bdf8";ctx.fillText("— "+T[lang].colLbl+" ("+s.cols+")",48,52);
+ ctx.fillStyle="#d8b8a6";ctx.fillText(fmtT(lo),44,H-12);
+ ctx.textAlign="right";ctx.fillText(fmtT(hi),W-12,26);
+}
+function renderClusters(){
+ const t=T[lang];if(!stats){$("#clusHead").innerHTML=t.clusHead.map(h=>`<th>${h}</th>`).join("");return}
+ $("#clusHead").innerHTML=t.clusHead.map(h=>`<th>${h}</th>`).join("");
+ $("#clusBody").innerHTML=clusters.length?clusters.slice(0,20).map((cl,i)=>
+  `<tr><td class="num">${i+1}</td><td class="num">${cl.size}</td><td class="num">${fmtT(cl.peak)}</td><td class="num">${fmtT(cl.mean)}</td><td class="num">${cl.centroidRow.toFixed(1)}, ${cl.centroidCol.toFixed(1)}</td></tr>`).join("")
+  +(clusters.length>20?`<tr><td colspan="5">${t.clusShown(20,clusters.length)}</td></tr>`:"")
+  :`<tr><td colspan="5">${t.clusNone}</td></tr>`;
+}
+function renderSettings(){
+ const s=settings();
+ $("#thrVal").textContent=fmtD(s.thr);
+ $("#epsVal").textContent=s.eps.toFixed(2);
+ $("#unitBtn").textContent=lang==="ar"?`الوحدة الحالية °${unit} — بدّل إلى °${unit==="C"?"F":"C"}`:`Current unit °${unit} — switch to °${unit==="C"?"F":"C"}`;
+}
+function logEv(key,args,cls){logLines.unshift({key,args:args||[],cls:cls||"",at:new Date()});if(logLines.length>80)logLines.length=80;renderLog()}
+function renderLog(){
+ $("#eventLog").innerHTML=logLines.length?logLines.map(l=>`<div class="${l.cls}">${l.at.toLocaleTimeString(lang==="ar"?"ar-EG":"en-GB")} — ${esc(T[lang][l.key](...l.args))}</div>`).join(""):`<div>${T[lang].msgSample}</div>`;
+}
+let suppressSave=false;
+function saveState(){
+ if(suppressSave)return;
+ try{
+  const data={settings:settings(),unit,source:source==="sample"?"sample":"real",
+   matrix:source==="sample"?null:rawMatrix};
+  const str=JSON.stringify(data);
+  if(str.length<1500000){localStorage.setItem("thermal-studio-v1",str);return}
+  // Too large to store: keep settings only, never leave a stale older matrix behind.
+  const slim=JSON.stringify({settings:settings(),unit,source:"sample",matrix:null,tooLargeToSave:true});
+  localStorage.setItem("thermal-studio-v1",slim);
+ }catch(_){try{localStorage.removeItem("thermal-studio-v1")}catch(__){}}
+}
+function loadData(matrix,src,msg){
+ rawMatrix=matrix;source=src;$("#probeInfo").textContent=T[lang].probeNone;$("#probe").hidden=true;
+ recompute();
+ if(msg)$("#dataMsg").textContent=msg;
+ logEv("evLoad",[matrix.length,matrix[0].length,src==="sample"?(lang==="ar"?"عيّنة اصطناعية":"synthetic sample"):(lang==="ar"?"بيانات حقيقية":"real data")],"ok");
+}
+function handleParse(text){
+ const t=T[lang],res=parseMatrix(text);
+ if(res.error){
+  $("#dataMsg").innerHTML=`<span class="err">${esc(
+   res.error==="empty"?t.msgEmpty:res.error==="ragged"?t.msgRagged(res.row,res.expected,res.got):
+   res.error==="emptycells"?t.msgEmptyCells(res.bad):res.error==="nonnumeric"?t.msgBad(res.bad):t.msgBig(res.rows,res.cols))}</span>`;
+  return false;
+ }
+ loadData(res.matrix,"real",t.msgLoaded(res.rows,res.cols));
+ return true;
+}
+function download(name,blob){
+ const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),2500);
+ $("#expMsg").textContent=T[lang].msgExported(name);logEv("evExport",[name],"ok");
+}
+function applyLang(){
+ const t=T[lang];document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";
+ document.title=lang==="ar"?"استوديو الفحص الحراري للمسيّرات | Drone Thermal Inspection Studio — المبرمج مرتضى":"Drone Thermal Inspection Studio | استوديو الفحص الحراري للمسيّرات — Programmer Mortada";
+ $("#langBtn").textContent=lang==="ar"?"English":"العربية";
+ $("#hTitle").textContent=t.title;$("#hSub").textContent=t.sub;$("#dashTitle").textContent=t.dash;$("#gaugeLbl").textContent=t.gauge;
+ $("#heatTitle").textContent=t.heat;$("#heatHint").textContent=t.heatHint;$("#outlineLbl").textContent=t.outline;
+ $("#histTitle").textContent=t.hist;$("#histHint").textContent=t.histHint;$("#profTitle").textContent=t.prof;$("#profHint").textContent=t.profHint;
+ $("#dataTitle").textContent=t.data;$("#dataHint").textContent=t.dataHint;$("#csvLbl").textContent=t.csvLbl;
+ $("#loadCsvBtn").textContent=t.loadCsv;$("#uploadBtn").textContent=t.upload;$("#sampleBtn").textContent=t.sample;$("#clearBtn").textContent=t.clear;
+ $("#expTitle").textContent=t.exp;$("#expHotBtn").textContent=t.expHot;$("#expJsonBtn").textContent=t.expJson;$("#expPngBtn").textContent=t.expPng;
+ $("#setTitle").textContent=t.settings;$("#thrLbl").textContent=t.thr;$("#thrHint").textContent=t.thrHint;
+ $("#palLbl").textContent=t.pal;$("#palHint").textContent=t.palHint;$("#epsLbl").textContent=t.eps;$("#epsHint").textContent=t.epsHint;
+ $("#reflLbl").textContent=t.refl;$("#reflHint").textContent=t.reflHint;$("#corrLbl").textContent=t.corr;$("#corrHint").textContent=t.corrHint;
+ $("#logTitle").textContent=t.log;$("#clusTitle").textContent=t.clus;$("#clusHint").textContent=t.clusHint;
+ $("#credit").textContent=t.credit;$("#contactLbl").textContent=t.contact;
+ $("#edu").innerHTML=t.edu.map(e=>`<div class="card"><span class="ic">${e[0]}</span><h3>${e[1]}</h3><p>${e[2]}</p></div>`).join("");
+ $("#sabName").textContent=lang==="ar"?"صابونة AI":"Sabouna AI";
+ $("#sabInput").setAttribute("aria-label",lang==="ar"?"اسأل صابونة AI":"Ask Sabouna AI");
+ $("#sabClose").setAttribute("aria-label",lang==="ar"?"إغلاق":"Close");
+ $("#dashSection").setAttribute("aria-label",t.dash);$("#heatCanvas").setAttribute("aria-label",t.heat);
+ $("#sabSub").textContent=t.sabSub;$("#sabInput").placeholder=t.sabPh;$("#sabSend").textContent=t.send;
+ $("#sabChips").innerHTML=t.chips.map(c=>`<button type="button" class="chip">${c}</button>`).join("");
+ document.querySelectorAll("#sabChips .chip").forEach(b=>b.addEventListener("click",()=>askSab(b.textContent)));
+ if(!$("#probeInfo").textContent||$("#probeInfo").dataset.none)$("#probeInfo").textContent=t.probeNone;
+ renderDashboard();drawHeatmap();drawHist(false);drawProfiles();renderClusters();renderSettings();renderLog();
+ if(stats&&!$("#probe").hidden)showProbe(probeR,probeC);
+}
+$("#langBtn").addEventListener("click",()=>{lang=lang==="ar"?"en":"ar";applyLang()});
+$("#unitBtn").addEventListener("click",()=>{unit=unit==="C"?"F":"C";logEv("evUnit",["°"+unit]);recompute();if(!$("#probe").hidden)showProbe(probeR,probeC)});
+$("#loadCsvBtn").addEventListener("click",()=>handleParse($("#csvText").value));
+$("#uploadBtn").addEventListener("click",()=>$("#fileInput").click());
+$("#fileInput").addEventListener("change",async e=>{
+ const f=e.target.files[0];e.target.value="";if(!f)return;
+ handleParse(await f.text());
+});
+$("#sampleBtn").addEventListener("click",()=>loadData(makeSample(),"sample",T[lang].msgSample));
+$("#clearBtn").addEventListener("click",()=>{
+ try{localStorage.removeItem("thermal-studio-v1")}catch(_){}
+ $("#thrRange").value=10;$("#paletteSel").value="iron";$("#epsRange").value=0.95;
+ $("#reflInput").value=25;$("#corrChk").checked=false;$("#outlineChk").checked=true;unit="C";
+ suppressSave=true;
+ loadData(makeSample(),"sample",T[lang].msgCleared);
+ suppressSave=false;
+ try{localStorage.removeItem("thermal-studio-v1")}catch(_){}
+});
+let thrLogTimer=null;
+$("#thrRange").addEventListener("input",()=>{
+ recompute();
+ clearTimeout(thrLogTimer);thrLogTimer=setTimeout(()=>logEv("evThr",[fmtD(settings().thr)]),600);
+});
+$("#paletteSel").addEventListener("change",e=>{recompute();logEv("evPal",[e.target.value])});
+$("#outlineChk").addEventListener("change",()=>recompute());
+$("#epsRange").addEventListener("input",()=>recompute());
+$("#reflInput").addEventListener("input",()=>{if(settings().corr)recompute();else renderSettings()});
+$("#corrChk").addEventListener("change",e=>{recompute();logEv("evCorr",[e.target.checked])});
+$("#expHotBtn").addEventListener("click",()=>{
+ const s=stats,thr=s.median+s.threshold;
+ const srcLine=source==="sample"?"# source: SYNTHETIC SAMPLE (عيّنة اصطناعية للتجربة — ليست قياساً حقيقياً)":"# source: user-loaded real data";
+ const lines=[srcLine,"# Drone Thermal Inspection Studio — Programmer Mortada / المبرمج مرتضى",
+  "# generated_at: "+new Date().toISOString(),
+  `# matrix: ${s.rows}x${s.cols}, median_c: ${s.median.toFixed(2)}, threshold_above_median_c: ${s.threshold}, min_c: ${s.min.toFixed(2)}, max_c: ${s.max.toFixed(2)}, emissivity_correction: ${settings().corr?"on (eps="+settings().eps+", refl_c="+settings().refl+")":"off"}`,
+  "row,col,temp_c,delta_vs_median_c"];
+ for(let r=0;r<s.rows;r++)for(let c=0;c<s.cols;c++)
+  if(workMatrix[r][c]>thr)lines.push(`${r},${c},${workMatrix[r][c].toFixed(2)},${(workMatrix[r][c]-s.median).toFixed(2)}`);
+ if(lines.length===5){$("#expMsg").textContent=T[lang].msgNoHot;return}
+ download("hotspots.csv",new Blob([lines.join("\n")],{type:"text/csv"}));
+});
+$("#expJsonBtn").addEventListener("click",()=>{
+ const s=stats,report={project:"Drone Thermal Inspection Studio",credit:"Programmer Mortada / المبرمج مرتضى",
+  generatedAt:new Date().toISOString(),source:source==="sample"?"synthetic-sample (not a real measurement)":"user data",
+  settings:settings(),stats:{rows:s.rows,cols:s.cols,cells:s.n,minC:s.min,maxC:s.max,meanC:s.mean,medianC:s.median,
+  p5C:s.p5,p95C:s.p95,stdC:s.std,deltaTMaxMedianC:s.deltaT,hotspotCells:s.hot,hotspotPct:s.hotPct,
+  coldCells:s.cold,maxAdjacentGradientC:s.maxGrad,uniformityScore:s.uniformity,severityHeuristic:s.severity},
+  clusters:clusters.slice(0,100)};
+ download("thermal-report.json",new Blob([JSON.stringify(report,null,2)],{type:"application/json"}));
+});
+$("#expPngBtn").addEventListener("click",()=>{
+ const src=$("#heatCanvas"),s=stats,foot=118;
+ const out=document.createElement("canvas");out.width=src.width;out.height=src.height+foot;
+ const ctx=out.getContext("2d");
+ ctx.fillStyle="#160b08";ctx.fillRect(0,0,out.width,out.height);
+ ctx.drawImage(src,0,0);
+ ctx.direction="ltr";ctx.textAlign="left";ctx.fillStyle="#fff4ec";
+ ctx.font="bold 25px sans-serif";
+ ctx.fillText(source==="sample"?"SYNTHETIC SAMPLE — not a real measurement":"User-loaded real thermal data",18,src.height+34);
+ ctx.font="21px sans-serif";ctx.fillStyle="#d8b8a6";
+ ctx.fillText(`Drone Thermal Inspection Studio · Programmer Mortada · ${s.rows}x${s.cols}`,18,src.height+68);
+ ctx.fillText(`min ${fmtT(s.min)} · median ${fmtT(s.median)} · max ${fmtT(s.max)} · threshold +${fmtD(s.threshold).slice(1)} · ${new Date().toISOString().slice(0,10)}`,18,src.height+96);
+ out.toBlob(b=>{if(b)download("thermal-heatmap.png",b)},"image/png");
+});
+const heatCv=$("#heatCanvas");
+let probeR=0,probeC=0;
+function showProbe(r,c){
+ const s=stats;if(!s||!workMatrix)return;
+ r=Math.max(0,Math.min(s.rows-1,r));c=Math.max(0,Math.min(s.cols-1,c));
+ probeR=r;probeC=c;
+ const v=workMatrix[r][c],txt=T[lang].probe(r,c,fmtT(v),fmtD(v-s.median));
+ $("#probeInfo").textContent=txt;delete $("#probeInfo").dataset.none;
+ const p=$("#probe");p.hidden=false;p.textContent=fmtT(v)+" ("+fmtD(v-s.median)+")";
+ const wrap=$("#heatWrap"),ww=wrap.clientWidth,pw=p.offsetWidth||120;
+ const xPx=(c+.5)/s.cols*ww;
+ p.style.left=Math.max(pw/2+4,Math.min(ww-pw/2-4,xPx))+"px";
+ const yPct=(r+.5)/s.rows*100;p.style.top=yPct+"%";p.style.transform=yPct<18?"translate(-50%,35%)":"translate(-50%,-130%)";
+}
+function probeAt(e){
+ const rect=heatCv.getBoundingClientRect(),s=stats;if(!s)return;
+ const x=(e.clientX-rect.left)/rect.width,y=(e.clientY-rect.top)/rect.height;
+ const c=Math.floor(x*s.cols),r=Math.floor(y*s.rows);
+ if(r<0||r>=s.rows||c<0||c>=s.cols){$("#probe").hidden=true;return}
+ showProbe(r,c);
+}
+heatCv.addEventListener("pointermove",probeAt);
+heatCv.addEventListener("pointerdown",probeAt);
+heatCv.addEventListener("pointerleave",()=>{$("#probe").hidden=true});
+heatCv.addEventListener("focus",()=>showProbe(probeR,probeC));
+heatCv.addEventListener("keydown",e=>{
+ const step=e.shiftKey?10:1;let used=true;
+ if(e.key==="ArrowUp")showProbe(probeR-step,probeC);
+ else if(e.key==="ArrowDown")showProbe(probeR+step,probeC);
+ else if(e.key==="ArrowLeft")showProbe(probeR,probeC-step);
+ else if(e.key==="ArrowRight")showProbe(probeR,probeC+step);
+ else used=false;
+ if(used)e.preventDefault();
+});
+/* Sabouna AI */
+const sabPanel=$("#sabPanel");let sabOpened=false,sabHistory=[];
+function setSab(open){sabPanel.hidden=!open;$("#sabBtn").setAttribute("aria-expanded",open);if(open&&!sabOpened){sabOpened=true;addMsg(T[lang].sabHello,"bot")}if(open)$("#sabInput").focus()}
+$("#sabBtn").addEventListener("click",()=>setSab(sabPanel.hidden));
+$("#sabClose").addEventListener("click",()=>{setSab(false);$("#sabBtn").focus()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!sabPanel.hidden){setSab(false);$("#sabBtn").focus()}});
+const reducedMotion=window.matchMedia("(prefers-reduced-motion: reduce)");
+function moveEyes(e){if(reducedMotion.matches)return;
+ const r=$("#sabBtn").getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+ const dx=Math.max(-3.5,Math.min(3.5,(e.clientX-cx)/60)),dy=Math.max(-3,Math.min(3,(e.clientY-cy)/60));
+ document.querySelectorAll("#sabBtn .pupil").forEach(p=>p.style.transform=`translate(${dx}px,${dy}px)`);
+}
+document.addEventListener("pointermove",moveEyes);
+document.addEventListener("pointerdown",moveEyes);
+function addMsg(text,who){const d=document.createElement("div");d.className="msg "+who;d.textContent=text;$("#sabMsgs").appendChild(d);$("#sabMsgs").scrollTop=1e9;return d}
+function localAnswer(q){
+ const s=stats,st=settings(),low=q.toLowerCase(),ar=lang==="ar";
+ const srcNote=source==="sample"?(ar?" (تنبيه: البيانات الحالية عيّنة اصطناعية للتجربة، ليست قياساً حقيقياً)":" (note: current data is the synthetic demo sample, not a real measurement)"):"";
+ if(/انبعاث|emissiv|انعكاس|reflected|تصحيح|correction/.test(low))return ar?`الانبعاثية ε عندك ${st.eps.toFixed(2)} وحرارة الانعكاس ${st.refl}°C، والتصحيح ${st.corr?"مفعّل":"مطفأ"}. المعادلة: T_corr = ((T_meas⁴ − (1−ε)·T_refl⁴)/ε)^¼ بالكلفن. زجاج الألواح ε≈0.85–0.95، وكلما لمع السطح قلّت ε وزاد خطأ القياس إن لم تصحّح.`:`Your emissivity ε is ${st.eps.toFixed(2)}, reflected temperature ${st.refl}°C, correction ${st.corr?"on":"off"}. Formula: T_corr = ((T_meas⁴ − (1−ε)·T_refl⁴)/ε)^¼ in Kelvin. Panel glass ε≈0.85–0.95; the shinier the surface, the lower ε and the bigger the error without correction.`;
+ if(/بقع|بقعة|hotspot|hot spot|تجميع|cluster|كم.*ساخن|how many.*hot/.test(low)){
+  const top=clusters[0];
+  return ar?`عندك ${s.hot} خلية ساخنة (${s.hotPct.toFixed(1)}٪) فوق الوسيط ${fmtT(s.median)} + ${fmtD(st.thr).slice(1)}، موزعة على ${clusters.length} تجميعاً.${top?` أكبر تجميع ${top.size} خلية بقمة ${fmtT(top.peak)} حول الصف ${top.centroidRow.toFixed(0)}، العمود ${top.centroidCol.toFixed(0)} — ابدأ الفحص الميداني منه.`:""}${srcNote}`
+  :`You have ${s.hot} hotspot cells (${s.hotPct.toFixed(1)}%) above the median ${fmtT(s.median)} + ${fmtD(st.thr).slice(1)}, in ${clusters.length} cluster(s).${top?` The largest is ${top.size} cells peaking at ${fmtT(top.peak)} around row ${top.centroidRow.toFixed(0)}, column ${top.centroidCol.toFixed(0)} — start field inspection there.`:""}${srcNote}`;
+ }
+ if(/Δt|delta|خطورة|severity|حكم|verdict|انتظام|uniformity|وسيط|median|لوحة|dashboard|أرقام/.test(low))return ar?`أرقامك الحالية: أعلى ${fmtT(s.max)}، أدنى ${fmtT(s.min)}، وسيط ${fmtT(s.median)}، متوسط ${fmtT(s.mean)}، ΔT (الأعلى−الوسيط) ${fmtD(s.deltaT)}، انحراف معياري ${fmtD(s.std).slice(1)}، انتظام ${s.uniformity.toFixed(0)}٪. حكم الخطورة الاستدلالي: ${T.ar.sev[s.severity]} (نطاقات ΔT: <${fmtD(5).slice(1)} طبيعي، ${fmtD(5).slice(1)}–${fmtD(10).slice(1)} مراقبة، ${fmtD(10).slice(1)}–${fmtD(20).slice(1)} مرتفع، ${fmtD(20).slice(1)}–${fmtD(30).slice(1)} عالٍ، ${fmtD(30).slice(1)}+ حرج) — فرز أولي لا شهادة معتمدة.${srcNote}`
+  :`Your current numbers: max ${fmtT(s.max)}, min ${fmtT(s.min)}, median ${fmtT(s.median)}, mean ${fmtT(s.mean)}, ΔT (max−median) ${fmtD(s.deltaT)}, σ ${fmtD(s.std).slice(1)}, uniformity ${s.uniformity.toFixed(0)}%. Heuristic severity: ${T.en.sev[s.severity]} (ΔT bands: <${fmtD(5).slice(1)} normal, ${fmtD(5).slice(1)}–${fmtD(10).slice(1)} watch, ${fmtD(10).slice(1)}–${fmtD(20).slice(1)} elevated, ${fmtD(20).slice(1)}–${fmtD(30).slice(1)} high, ${fmtD(30).slice(1)}+ critical) — triage, not certification.${srcNote}`;
+ if(/csv|رفع|حمّل|upload|flir|تصدير|export|كيف أستخدم|شلون أستخدم|how do i use|how to use/.test(low))return ar?"صدّر مصفوفة الحرارة من FLIR Tools أو DJI Thermal Analysis كـ CSV (كل صف = صف بكسلات، قيم °C بفواصل)، ثم الصقها أو ارفع الملف في قسم البيانات واضغط «تحليل». اضبط عتبة البقعة الساخنة والانبعاثية، وصدّر البقع CSV أو التقرير JSON أو الخريطة PNG. بياناتك تبقى على جهازك."
+  :"Export the temperature matrix from FLIR Tools or DJI Thermal Analysis as CSV (each row = a pixel row, °C values comma-separated), then paste it or upload the file in the data section and press Analyze. Tune the hotspot threshold and emissivity, and export hotspots CSV, the JSON report, or the heatmap PNG. Your data stays on your device.";
+ if(/شنو هذا|ما هذا المشروع|what is this|what does this|هذا المشروع|this project|خريطة|heatmap/.test(low))return ar?`هذا استوديو الفحص الحراري للمسيّرات: يحلّل مصفوفة حرارة راديومترية حقيقية من كاميرا FLIR على مسيّرة — خريطة حرارية بفحص لمسي، بقع ساخنة وتجميعات فوق عتبة تختارها، تصحيح انبعاثية فيزيائي، ولوحة تحكم حية. المصفوفة الحالية ${s.rows}×${s.cols}.${srcNote}`
+  :`This is the Drone Thermal Inspection Studio: it analyzes a real radiometric matrix from a drone FLIR camera — touch-probe heatmap, hotspots and clusters above a threshold you choose, physics emissivity correction, and a live dashboard. Current matrix is ${s.rows}×${s.cols}.${srcNote}`;
+ return null;
+}
+async function askSab(q){
+ q=(q||"").trim();if(!q)return;addMsg(q,"me");$("#sabInput").value="";
+ const local=localAnswer(q);
+ if(local){addMsg(local,"bot");return} /* local Q&A (may contain user data) never enters server history */
+ const typing=addMsg(lang==="ar"?"صابونة تفكّر…":"Sabouna is thinking…","bot typing");
+ try{
+  const res=await fetch("https://sabouna-ai-production.up.railway.app/api/assistant/chat",{method:"POST",headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({message:q,project:"Drone Thermal Inspection Studio",lang,history:sabHistory.slice(-10)})});
+  const data=await res.json().catch(()=>({}));
+  typing.remove();
+  if(res.ok&&data.reply){addMsg(data.reply,"bot");sabHistory.push({role:"user",content:q},{role:"assistant",content:data.reply})}
+  else addMsg(data.error||(lang==="ar"?"خدمة صابونة العامة غير متاحة حالياً — اسألني عن الخريطة الحرارية والبقع الساخنة وأرقام لوحتك وسأجيب محلياً.":"Sabouna's general service is unavailable right now — ask me about the heatmap, hotspots or your dashboard and I'll answer locally."),"bot");
+ }catch(_){typing.remove();addMsg(lang==="ar"?"تعذّر الوصول لخدمة صابونة العامة حالياً — أسئلة المشروع وبياناتك الحرارية أجيبها محلياً فوراً.":"Couldn't reach Sabouna's general service right now — project and thermal-data questions I answer locally instantly.","bot")}
+}
+$("#sabSend").addEventListener("click",()=>askSab($("#sabInput").value));
+$("#sabInput").addEventListener("keydown",e=>{if(e.key==="Enter")askSab(e.target.value)});
+/* Init: restore saved data/settings or start with the clearly-labeled synthetic sample */
+(function init(){
+ let restored=null;
+ try{restored=JSON.parse(localStorage.getItem("thermal-studio-v1")||"null")}catch(_){}
+ if(restored&&restored.settings){
+  const st=restored.settings;
+  if(Number.isFinite(+st.thr))$("#thrRange").value=Math.min(30,Math.max(2,+st.thr));
+  if(PALETTES[st.palette])$("#paletteSel").value=st.palette;
+  if(Number.isFinite(+st.eps))$("#epsRange").value=Math.min(1,Math.max(.5,+st.eps));
+  if(Number.isFinite(+st.refl))$("#reflInput").value=Math.min(200,Math.max(-50,+st.refl));
+  $("#corrChk").checked=!!st.corr;$("#outlineChk").checked=st.outline!==false;
+  if(restored.unit==="F")unit="F";
+ }
+ const validMatrix=m=>Array.isArray(m)&&m.length>=1&&m.length<=MAX_DIM&&
+  Array.isArray(m[0])&&m[0].length>=1&&m[0].length<=MAX_DIM&&m.length*m[0].length<=MAX_CELLS&&
+  m.every(row=>Array.isArray(row)&&row.length===m[0].length&&row.every(v=>typeof v==="number"&&Number.isFinite(v)));
+ if(restored&&validMatrix(restored.matrix)){
+  rawMatrix=restored.matrix;source="restored";
+ }else{
+  if(restored&&restored.matrix){try{localStorage.removeItem("thermal-studio-v1")}catch(_){}}
+  rawMatrix=makeSample();source="sample";
+ }
+ $("#probeInfo").dataset.none="1";
+ // Compute stats BEFORE first language render so nothing draws against null.
+ workMatrix=workingMatrix();
+ stats=computeStats(workMatrix,settings().thr);
+ clusters=findClusters(workMatrix,stats.median,settings().thr);
+ applyLang();recompute();
+ logEv("evLoad",[rawMatrix.length,rawMatrix[0].length,source==="sample"?(lang==="ar"?"عيّنة اصطناعية":"synthetic sample"):(lang==="ar"?"محفوظة من آخر جلسة":"restored from last session")],"ok");
+})();
+</script>
+</body>
+</html>
