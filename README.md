@@ -1,6 +1,6 @@
 # استوديو الفحص الحراري للمسيّرات | Drone Thermal Inspection Studio
 
-**المبرمج مرتضى / Programmer Mortada**
+**المطور مرتضى / Developer Mortada**
 
 - ▶️ المعاينة الحية / Live preview: https://murtaza-omr.github.io/drone-thermal-inspection-studio/
 - 📦 المستودع / Repository: https://github.com/Murtaza-omr/drone-thermal-inspection-studio
@@ -61,6 +61,6 @@ The built-in sample (solar-panel matrix with hotspots) is **mathematically gener
 
 ## الاعتماد والتواصل / Credit & Contact
 
-- **المبرمج مرتضى / Programmer Mortada** — مشروع حقيقي من برنامج 10 مشاريع يومياً / a real project from the 10-projects-a-day program.
+- **المطور مرتضى / Developer Mortada** — مشروع حقيقي من برنامج 10 مشاريع يومياً / a real project from the 10-projects-a-day program.
 - Instagram: [@hd34](https://instagram.com/hd34)
 - Phone: [+17633422732](tel:+17633422732) · [+447576061496](tel:+447576061496)

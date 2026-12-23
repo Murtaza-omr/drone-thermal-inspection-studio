@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>استوديو الفحص الحراري للمسيّرات | Drone Thermal Inspection Studio — المبرمج مرتضى</title>
-<meta name="description" content="حلّل مصفوفات حرارة راديومترية حقيقية من كاميرات FLIR على المسيّرات: خريطة حرارية، بقع ساخنة وتجميعات، تصحيح انبعاثية، لوحة تحكم حية. Analyze real radiometric thermal matrices from drone FLIR cameras. Programmer Mortada.">
+<title>استوديو الفحص الحراري للمسيّرات | Drone Thermal Inspection Studio — المطور مرتضى</title>
+<meta name="description" content="حلّل مصفوفات حرارة راديومترية حقيقية من كاميرات FLIR على المسيّرات: خريطة حرارية، بقع ساخنة وتجميعات، تصحيح انبعاثية، لوحة تحكم حية. Analyze real radiometric thermal matrices from drone FLIR cameras. Developer Mortada.">
 <style>
 :root{--bg:#0a0605;--bg2:#160b08;--glass:rgba(255,255,255,.055);--glass2:rgba(255,255,255,.09);--line:rgba(255,255,255,.13);--txt:#fff4ec;--mut:#d8b8a6;--acc:#fb923c;--acc2:#f43f5e;--yel:#facc15;--red:#fb3b57;--amber:#fbbf24;--green:#34d399;--cyan:#38bdf8;--r:20px;--sh:0 18px 50px rgba(0,0,0,.5)}
 *{box-sizing:border-box;margin:0;padding:0}[hidden]{display:none!important}
@@ -375,7 +375,7 @@ log:"سجل الأحداث الحقيقي",
 clus:"تجميعات البقع الساخنة (مكونات متصلة)",clusHint:"خلايا ساخنة متجاورة أفقياً/عمودياً تُجمَّع بتجميع واحد (4-connectivity) — تجميع كبير بقمة عالية أولوية فحص ميداني.",
 clusHead:["#","الحجم (خلية)","القمة","متوسط التجميع","مركز الثقل (صف، عمود)"],
 clusNone:"لا تجميعات ساخنة فوق العتبة الحالية — اخفض العتبة أو حمّل بيانات أخرى.",clusShown:(a,b)=>`يُعرض أكبر ${a} تجميعاً من أصل ${b} — الباقي موجود في تقرير JSON (حتى 100).`,
-credit:"المبرمج مرتضى / Programmer Mortada — مشروع حقيقي من برنامج 10 مشاريع يومياً",contact:"للتواصل:",
+credit:"المطور مرتضى / Developer Mortada — مشروع حقيقي من برنامج 10 مشاريع يومياً",contact:"للتواصل:",
 msgEmpty:"المصفوفة فارغة — الصق قيماً أو ارفع ملفاً أو جرّب العيّنة الاصطناعية.",
 msgRagged:(r,e,g)=>`صفوف غير متساوية: الصف ${r} فيه ${g} قيمة والمتوقع ${e}. صحّح الملف — لم تُحمَّل بيانات ناقصة.`,
 msgEmptyCells:n=>`فيه ${n} خلية فارغة (فواصل زائدة/متتالية) — المصفوفة لازم تكون أرقاماً كاملة بلا فراغات. لم يتغير شيء.`,
@@ -418,7 +418,7 @@ log:"Real event log",
 clus:"Hotspot clusters (connected components)",clusHint:"Hot cells adjacent horizontally/vertically form one cluster (4-connectivity) — a large cluster with a high peak is a field-inspection priority.",
 clusHead:["#","Size (cells)","Peak","Cluster mean","Centroid (row, col)"],
 clusNone:"No hotspot clusters above the current threshold — lower the threshold or load other data.",clusShown:(a,b)=>`Showing the largest ${a} of ${b} clusters — the rest are in the JSON report (up to 100).`,
-credit:"Programmer Mortada / المبرمج مرتضى — a real project from the 10-projects-a-day program",contact:"Contact:",
+credit:"Developer Mortada / المطور مرتضى — a real project from the 10-projects-a-day program",contact:"Contact:",
 msgEmpty:"The matrix is empty — paste values, upload a file, or try the synthetic sample.",
 msgRagged:(r,e,g)=>`Ragged rows: row ${r} has ${g} values, expected ${e}. Fix the file — no partial data was loaded.`,
 msgEmptyCells:n=>`There are ${n} empty cells (extra/consecutive separators) — the matrix must be complete numbers with no gaps. Nothing changed.`,
@@ -624,7 +624,7 @@ function download(name,blob){
 }
 function applyLang(){
  const t=T[lang];document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";
- document.title=lang==="ar"?"استوديو الفحص الحراري للمسيّرات | Drone Thermal Inspection Studio — المبرمج مرتضى":"Drone Thermal Inspection Studio | استوديو الفحص الحراري للمسيّرات — Programmer Mortada";
+ document.title=lang==="ar"?"استوديو الفحص الحراري للمسيّرات | Drone Thermal Inspection Studio — المطور مرتضى":"Drone Thermal Inspection Studio | استوديو الفحص الحراري للمسيّرات — Developer Mortada";
  $("#langBtn").textContent=lang==="ar"?"English":"العربية";
  $("#hTitle").textContent=t.title;$("#hSub").textContent=t.sub;$("#dashTitle").textContent=t.dash;$("#gaugeLbl").textContent=t.gauge;
  $("#heatTitle").textContent=t.heat;$("#heatHint").textContent=t.heatHint;$("#outlineLbl").textContent=t.outline;
@@ -680,7 +680,7 @@ $("#corrChk").addEventListener("change",e=>{recompute();logEv("evCorr",[e.target
 $("#expHotBtn").addEventListener("click",()=>{
  const s=stats,thr=s.median+s.threshold;
  const srcLine=source==="sample"?"# source: SYNTHETIC SAMPLE (عيّنة اصطناعية للتجربة — ليست قياساً حقيقياً)":"# source: user-loaded real data";
- const lines=[srcLine,"# Drone Thermal Inspection Studio — Programmer Mortada / المبرمج مرتضى",
+ const lines=[srcLine,"# Drone Thermal Inspection Studio — Developer Mortada / المطور مرتضى",
   "# generated_at: "+new Date().toISOString(),
   `# matrix: ${s.rows}x${s.cols}, median_c: ${s.median.toFixed(2)}, threshold_above_median_c: ${s.threshold}, min_c: ${s.min.toFixed(2)}, max_c: ${s.max.toFixed(2)}, emissivity_correction: ${settings().corr?"on (eps="+settings().eps+", refl_c="+settings().refl+")":"off"}`,
   "row,col,temp_c,delta_vs_median_c"];
@@ -690,7 +690,7 @@ $("#expHotBtn").addEventListener("click",()=>{
  download("hotspots.csv",new Blob([lines.join("\n")],{type:"text/csv"}));
 });
 $("#expJsonBtn").addEventListener("click",()=>{
- const s=stats,report={project:"Drone Thermal Inspection Studio",credit:"Programmer Mortada / المبرمج مرتضى",
+ const s=stats,report={project:"Drone Thermal Inspection Studio",credit:"Developer Mortada / المطور مرتضى",
   generatedAt:new Date().toISOString(),source:source==="sample"?"synthetic-sample (not a real measurement)":"user data",
   settings:settings(),stats:{rows:s.rows,cols:s.cols,cells:s.n,minC:s.min,maxC:s.max,meanC:s.mean,medianC:s.median,
   p5C:s.p5,p95C:s.p95,stdC:s.std,deltaTMaxMedianC:s.deltaT,hotspotCells:s.hot,hotspotPct:s.hotPct,
@@ -708,7 +708,7 @@ $("#expPngBtn").addEventListener("click",()=>{
  ctx.font="bold 25px sans-serif";
  ctx.fillText(source==="sample"?"SYNTHETIC SAMPLE — not a real measurement":"User-loaded real thermal data",18,src.height+34);
  ctx.font="21px sans-serif";ctx.fillStyle="#d8b8a6";
- ctx.fillText(`Drone Thermal Inspection Studio · Programmer Mortada · ${s.rows}x${s.cols}`,18,src.height+68);
+ ctx.fillText(`Drone Thermal Inspection Studio · Developer Mortada · ${s.rows}x${s.cols}`,18,src.height+68);
  ctx.fillText(`min ${fmtT(s.min)} · median ${fmtT(s.median)} · max ${fmtT(s.max)} · threshold +${fmtD(s.threshold).slice(1)} · ${new Date().toISOString().slice(0,10)}`,18,src.height+96);
  out.toBlob(b=>{if(b)download("thermal-heatmap.png",b)},"image/png");
 });
